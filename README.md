@@ -1,11 +1,10 @@
 # PocketPad 🎮
 
-<p align="center">
-  <a href="https://github.com/Dathaze20/PocketPad/releases/latest/download/PocketPad.apk"><img src="docs/qr-download.png" width="220" alt="QR code to download PocketPad for Android"></a><br>
-  <b>Scan with your phone camera to download the app</b><br>
-  Already on your phone?<br>
-  <a href="https://github.com/Dathaze20/PocketPad/releases/latest/download/PocketPad.apk"><img src="https://img.shields.io/badge/Download_for_Android-9_MB-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketPad for Android, 9 MB"></a>
-</p>
+<img src="docs/qr-download.png" width="220" alt="QR code to download PocketPad for Android">
+
+**Scan with your phone camera to get the latest version.**
+
+**Already on your phone?** [Download PocketPad for Android](https://github.com/Dathaze20/PocketPad/releases/latest/download/PocketPad.apk)
 
 ⭐ **If PocketPad is useful to you, please star this repo.** It helps other people find it. Want to support development? [Buy me a coffee](https://buymeacoffee.com/dathaze20j).
 
