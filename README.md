@@ -1,12 +1,12 @@
 # PocketPad 🎮
 
-<img src="docs/qr-download.png" width="220" alt="QR code to download PocketPad for Android">
+### [⬇ Download PocketPad for Android](https://github.com/Dathaze20/PocketPad/releases/latest/download/PocketPad.apk)
 
-**Scan with your phone camera to get the latest version.**
-
-**Already on your phone?** [Download PocketPad for Android](https://github.com/Dathaze20/PocketPad/releases/latest/download/PocketPad.apk)
+<sub>or [scan a QR code](#install) · [How it was built](CASE_STUDY.md) · [Features](#features)</sub>
 
 ⭐ **If PocketPad is useful to you, please star this repo.** It helps other people find it. Want to support development? [Buy me a coffee](https://buymeacoffee.com/dathaze20j).
+
+📖 **Also by the developer:** [*Psychedelic Pioneers*](https://dathaze.gumroad.com/l/psychedelic-pioneers), an illustrated history book (PDF + EPUB).
 
 💬 **Questions, ideas, or a device that works (or doesn't)?** Ask in [Discussions](https://github.com/Dathaze20/PocketPad/discussions). Your answers help other users too.
 
@@ -52,6 +52,10 @@ That is the main thing separating PocketPad from most "phone as controller" proj
 Every push to `main` is built by GitHub Actions and published to the repository's **`latest`** release:
 
 **[→ Download PocketPad.apk](https://github.com/Dathaze20/PocketPad/releases/latest)**
+
+Or point your phone's camera at this:
+
+<img src="docs/qr-download.png" width="180" alt="QR code to download PocketPad for Android">
 
 No GitHub login is needed. Tap the APK under **Assets**, then open the download to install.
 
