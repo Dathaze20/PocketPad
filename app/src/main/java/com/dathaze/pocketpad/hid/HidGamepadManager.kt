@@ -186,6 +186,16 @@ class HidGamepadManager(private val context: Context, private val listener: List
      * away: `connect()` returning false is how the stack says the host refused, and the app
      * used to answer that by showing "connecting…" until the user gave up.
      */
+    /**
+     * The device with this address, or null when the adapter is unavailable.
+     *
+     * A scan reports addresses; opening a connection needs the `BluetoothDevice` the adapter
+     * vends for one. Throws [IllegalArgumentException] for an address that is not well formed,
+     * which the caller treats as "not pairable" rather than crashing.
+     */
+    fun deviceFor(address: String): BluetoothDevice? =
+        (adapter ?: systemAdapter()?.also { adapter = it })?.getRemoteDevice(address)
+
     fun connectTo(device: BluetoothDevice) {
         val proxy = hidDevice
         if (proxy == null) {

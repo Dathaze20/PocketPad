@@ -74,6 +74,50 @@ class BluetoothReadinessTest {
         }
     }
 
+    // -------------------------------------------------------------- scanning
+
+    /**
+     * Scanning is the one capability the manifest cannot grant on an old phone.
+     *
+     * Below Android 12, classic discovery needs `ACCESS_FINE_LOCATION`. PocketPad will not ask
+     * someone for their location so they can pair a game controller, so it reports that it
+     * cannot scan and sends them to Android's own Bluetooth settings instead. If this ever
+     * starts returning true below 31, the app will offer a scan that silently finds nothing.
+     */
+    @Test
+    fun scanningIsNeverOfferedBeforeAndroid12() {
+        for (sdk in listOf(28, 29, 30)) {
+            val r = BluetoothReadiness.of(sdk, hasConnect = true, hasAdvertise = true, hasScan = true)
+            assertFalse("sdk $sdk would need a location permission", r.canScan)
+            assertTrue("but the controller itself still works", r.canRunHid)
+        }
+    }
+
+    @Test
+    fun scanningFollowsItsOwnGrantFromAndroid12() {
+        assertTrue(BluetoothReadiness.of(31, true, true, hasScan = true).canScan)
+        assertFalse(BluetoothReadiness.of(31, true, true, hasScan = false).canScan)
+    }
+
+    @Test
+    fun scanningIsSeparateFromTheOtherTwoGrants() {
+        // Three distinct capabilities. Holding Nearby devices for one is not holding it for
+        // another, and the app must not infer one from another.
+        val scanOnly = BluetoothReadiness.of(31, hasConnect = false, hasAdvertise = false, hasScan = true)
+        assertTrue(scanOnly.canScan)
+        assertFalse(scanOnly.canRunHid)
+        assertFalse(scanOnly.canBecomeDiscoverable)
+    }
+
+    @Test
+    fun theControllerStillWorksWithoutTheScanGrant() {
+        // Declining the scan permission must cost only the new pairing screen.
+        val r = BluetoothReadiness.of(31, hasConnect = true, hasAdvertise = true, hasScan = false)
+        assertTrue(r.canRunHid)
+        assertTrue(r.canBecomeDiscoverable)
+        assertFalse(r.isBlocked)
+    }
+
     @Test
     fun theRuntimeBoundaryIsAndroid12() {
         assertTrue(BluetoothReadiness.RUNTIME_PERMISSIONS_FROM == 31)

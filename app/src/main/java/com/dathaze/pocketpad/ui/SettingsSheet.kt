@@ -55,6 +55,7 @@ class SettingsSheet(private val activity: Activity) {
 
         fun onConnectToPaired()
         fun onMakeDiscoverable()
+        fun onPairWithHost()
         fun onDisconnect()
         fun onChooseStyle()
         fun onMoveButtons()
@@ -207,10 +208,15 @@ class SettingsSheet(private val activity: Activity) {
         list.removeAllViews()
         val groupSizes = ArrayList<Int>(4)
 
-        var connection = 3 // heading + connect + discoverable
+        var connection = 4 // heading + connect + pair + discoverable
         group(list, R.string.sheet_group_connection)
         row(list, R.drawable.ic_pp_connect, Tint.CONNECTION, R.string.action_connect_paired,
             subtitle = R.string.sheet_sub_connect) { host.onConnectToPaired() }
+        // The phone goes looking, instead of waiting to be found. Above "Make discoverable"
+        // because it is the one that works on a Fire TV, whose controller search filters the
+        // phone out by Class of Device before it can be found at all.
+        row(list, R.drawable.ic_pp_pair, Tint.CONNECTION, R.string.action_pair_host,
+            subtitle = R.string.sheet_sub_pair_host) { host.onPairWithHost() }
         row(list, R.drawable.ic_pp_discoverable, Tint.CONNECTION, R.string.action_discoverable,
             subtitle = R.string.sheet_sub_discoverable) { host.onMakeDiscoverable() }
         // Nothing to disconnect from means nothing to offer. Driven by the live HID link, so
