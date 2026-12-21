@@ -8,7 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import androidx.core.content.ContextCompat
+import android.os.Handler
+import android.os.Looper
 
 /**
  * Finds nearby Bluetooth devices and pairs with one, **with the phone as the initiator**.
@@ -69,6 +70,18 @@ class DeviceScanner(
     /** The device [bondTo] is waiting on, so an unrelated bond event is not mistaken for ours. */
     private var pendingBond: BluetoothDevice? = null
 
+    private val handler = Handler(Looper.getMainLooper())
+
+    /**
+     * Ends the "Searching…" state even if the radio never says it finished.
+     *
+     * A classic inquiry runs about twelve seconds and always ends with a broadcast — but if
+     * that broadcast is never delivered, the dialog sits on "Searching…" for ever, and that
+     * looks exactly like "scanning works and nothing is nearby". The two need telling apart:
+     * one is a bug in this app, the other is a fact about the room.
+     */
+    private val finishWatchdog = Runnable { listener.onScanFinished() }
+
     val devices: List<ScannedDevice> get() = ScanList.ordered(found)
 
     private val receiver = object : BroadcastReceiver() {
@@ -76,7 +89,10 @@ class DeviceScanner(
             when (intent?.action) {
                 BluetoothDevice.ACTION_FOUND, BluetoothDevice.ACTION_NAME_CHANGED ->
                     onSighting(intent)
-                BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> listener.onScanFinished()
+                BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                    handler.removeCallbacks(finishWatchdog)
+                    listener.onScanFinished()
+                }
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> onBondStateChanged(intent)
             }
         }
@@ -150,7 +166,12 @@ class DeviceScanner(
             // A scan already running would make startDiscovery return false, and the results
             // of the old one would be mixed into the new list.
             if (live.isDiscovering) live.cancelDiscovery()
-            live.startDiscovery()
+            val started = live.startDiscovery()
+            if (started) {
+                handler.removeCallbacks(finishWatchdog)
+                handler.postDelayed(finishWatchdog, WATCHDOG_MS)
+            }
+            started
         } catch (_: SecurityException) {
             false
         }
@@ -191,8 +212,14 @@ class DeviceScanner(
         } catch (_: SecurityException) {
             // Nothing to do; the scan stops on its own shortly.
         }
+        handler.removeCallbacks(finishWatchdog)
         unregister()
         pendingBond = null
+    }
+
+    private companion object {
+        /** Comfortably past a classic inquiry's ~12 seconds, so a real finish wins the race. */
+        const val WATCHDOG_MS = 20_000L
     }
 
     private fun register() {
@@ -203,11 +230,21 @@ class DeviceScanner(
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
         }
-        // These are system broadcasts, so the receiver must not be exported — on API 34+ that
-        // is required rather than merely advisable, and an unflagged registration throws.
-        ContextCompat.registerReceiver(
-            context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        // Registered with no export flag, deliberately.
+        //
+        // From API 34 a runtime receiver must say whether it is exported — but only when its
+        // filter contains something other than protected system broadcasts. Every action above
+        // is one (only the system can send them), so this registration is exempt and does not
+        // throw.
+        //
+        // Passing RECEIVER_NOT_EXPORTED here looks like the safe choice and is not: the flag
+        // describes broadcasts from *other apps*, and these arrive from the system, which is
+        // another app. AndroidX hit exactly this and now avoids the flag on protected
+        // broadcasts for that reason. Flagging it risks a receiver that registers cleanly,
+        // reports no error, and silently never fires — which looks identical to "there are no
+        // devices nearby".
+        @Suppress("UnspecifiedRegisterReceiverFlag")
+        context.registerReceiver(receiver, filter)
         registered = true
     }
 

@@ -18,7 +18,7 @@
     <!-- The scan dialog behind that row. -->
     <string name="pair_scan_title">Searching…</string>
     <string name="pair_scan_done">Nearby devices</string>
-    <string name="pair_scan_none">Nothing found</string>
+    <string name="pair_scan_none">Nothing found — put the TV on its pairing screen, then try again</string>
     <string name="pair_scan_failed">Could not start searching</string>
     <string name="pair_scan_hint">Put the TV on its “add a device” screen, then pick it below.</string>
     <string name="pair_already_paired">(paired)</string>
