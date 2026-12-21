@@ -19,6 +19,8 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.view.ContextThemeWrapper
+import android.widget.ArrayAdapter
 import android.widget.TextView
 import android.widget.Toast
 import android.graphics.Bitmap
@@ -36,7 +38,10 @@ import com.dathaze.pocketpad.hid.ExternalInputTracker
 import com.dathaze.pocketpad.hid.BluetoothReadiness
 import com.dathaze.pocketpad.hid.GamepadState
 import com.dathaze.pocketpad.hid.HidConstants
+import com.dathaze.pocketpad.hid.DeviceScanner
 import com.dathaze.pocketpad.hid.HidGamepadManager
+import com.dathaze.pocketpad.hid.ScanList
+import com.dathaze.pocketpad.hid.ScannedDevice
 import com.dathaze.pocketpad.hid.KeyboardMode
 import com.dathaze.pocketpad.hid.PcKeyMap
 import com.dathaze.pocketpad.ui.ControlScale
@@ -98,6 +103,14 @@ class MainActivity : AppCompatActivity(),
      * and Escape in particular is read as "quit" by cloud gaming clients.
      */
     private var keyboardMode = KeyboardMode.OFF
+
+    /**
+     * The scan behind "Pair with a TV or PC", alive only while its dialog is.
+     *
+     * Held here rather than inside the dialog so that leaving the activity mid-scan still
+     * stops the radio and releases the receiver.
+     */
+    private var deviceScanner: DeviceScanner? = null
 
     /** True while the original TV menu keys are the active mapping. */
 
@@ -286,6 +299,9 @@ class MainActivity : AppCompatActivity(),
         (getSystemService(INPUT_SERVICE) as? InputManager)
             ?.unregisterInputDeviceListener(inputDeviceListener)
         updateNotice.dispose()
+        // Leaving mid-scan must still stop the radio and unregister the receiver.
+        deviceScanner?.stop()
+        deviceScanner = null
         if (::ds3Driver.isInitialized) ds3Driver.release()
         if (::hidManager.isInitialized) hidManager.stop()
         // Guarded for the same reason as the two above: setContentView or findViewById failing
@@ -322,7 +338,9 @@ class MainActivity : AppCompatActivity(),
     private fun bluetoothReadiness(): BluetoothReadiness = BluetoothReadiness.of(
         sdkInt = Build.VERSION.SDK_INT,
         hasConnect = granted(Manifest.permission.BLUETOOTH_CONNECT),
-        hasAdvertise = granted(Manifest.permission.BLUETOOTH_ADVERTISE)
+        hasAdvertise = granted(Manifest.permission.BLUETOOTH_ADVERTISE),
+        hasScan = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            granted(Manifest.permission.BLUETOOTH_SCAN)
     )
 
     private fun granted(permission: String): Boolean =
@@ -337,7 +355,10 @@ class MainActivity : AppCompatActivity(),
             this,
             arrayOf(
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+                // Asked for alongside the other two: Android presents all three as one
+                // "Nearby devices" prompt, so this adds no extra interruption.
+                Manifest.permission.BLUETOOTH_SCAN
             ),
             REQUEST_BLUETOOTH
         )
@@ -488,6 +509,7 @@ class MainActivity : AppCompatActivity(),
 
         override fun onConnectToPaired() = showPairedDevicePicker()
         override fun onMakeDiscoverable() = makeDiscoverable()
+        override fun onPairWithHost() = showPairWithHost()
         override fun onDisconnect() = hidManager.disconnect()
         override fun onChooseStyle() = showSkinPicker()
         override fun onMoveButtons() = startLayoutEdit()
@@ -976,6 +998,116 @@ class MainActivity : AppCompatActivity(),
         if (!hidManager.isConnected) makeDiscoverable()
     }
 
+    // ------------------------------------------------- phone-initiated pairing
+
+    /**
+     * Scan for a host and pair with it, with the phone doing the finding.
+     *
+     * The counterpart to [makeDiscoverable], and the only route that works on a Fire TV: its
+     * controller search filters by Class of Device, which says "phone" and which no app can
+     * change. See [DeviceScanner] for the whole reasoning.
+     */
+    private fun showPairWithHost() {
+        val readiness = bluetoothReadiness()
+        if (!readiness.canRunHid) {
+            Toast.makeText(this, R.string.bt_permission_needed, Toast.LENGTH_LONG).show()
+            requestBluetoothPermissions()
+            return
+        }
+        if (!readiness.canScan) {
+            // Either the permission was declined, or this is Android 11 or older, where
+            // scanning would cost a location permission the app refuses to ask for. Android's
+            // own Bluetooth screen pairs the host just as well.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Toast.makeText(this, R.string.bt_scan_needed, Toast.LENGTH_LONG).show()
+                requestBluetoothPermissions()
+            } else {
+                Toast.makeText(this, R.string.pair_use_system_settings, Toast.LENGTH_LONG).show()
+                startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+            }
+            return
+        }
+        openScanDialog()
+    }
+
+    private fun openScanDialog() {
+        val shown = mutableListOf<ScannedDevice>()
+        val labels = mutableListOf<String>()
+        val pairedSuffix = getString(R.string.pair_already_paired)
+        // Themed so the rows are light-on-dark like the rest of the app; a plain activity
+        // context would give the list the default text colours.
+        val adapter = ArrayAdapter(
+            ContextThemeWrapper(this, R.style.Theme_PocketPad_Dialog),
+            android.R.layout.simple_list_item_1,
+            labels,
+        )
+
+        // No setMessage here: a message and a list adapter compete for the dialog's content
+        // slot, and the list wins, so the hint would simply never be drawn. It goes out as a
+        // toast below instead.
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.pair_scan_title)
+            .setAdapter(adapter) { _, which -> shown.getOrNull(which)?.let { beginBond(it) } }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener { deviceScanner?.stop() }
+            .create()
+
+        val scanner = DeviceScanner(this, object : DeviceScanner.Listener {
+            override fun onDevicesChanged(devices: List<ScannedDevice>) {
+                shown.clear(); shown += devices
+                labels.clear(); labels += devices.map { ScanList.label(it, pairedSuffix) }
+                adapter.notifyDataSetChanged()
+            }
+
+            override fun onScanFinished() {
+                dialog.setTitle(
+                    if (shown.isEmpty()) getString(R.string.pair_scan_none)
+                    else getString(R.string.pair_scan_done)
+                )
+            }
+
+            override fun onBonded(device: BluetoothDevice) {
+                dialog.dismiss()
+                // Bonded is not connected. The outward HID connection is the step that makes
+                // the host enumerate a controller, and nothing else performs it.
+                connectAndRemember(device)
+            }
+
+            override fun onBondFailed(device: BluetoothDevice) {
+                Toast.makeText(
+                    this@MainActivity, R.string.pair_failed, Toast.LENGTH_LONG
+                ).show()
+            }
+        })
+        deviceScanner = scanner
+        dialog.show()
+        Toast.makeText(this, R.string.pair_scan_hint, Toast.LENGTH_LONG).show()
+
+        if (!scanner.start()) {
+            dialog.setTitle(getString(R.string.pair_scan_failed))
+        }
+    }
+
+    private fun beginBond(found: ScannedDevice) {
+        val device = try {
+            hidManager.deviceFor(found.address)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        if (device == null) {
+            Toast.makeText(this, R.string.pair_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(
+            this,
+            getString(R.string.pair_pairing_with, found.name ?: found.address),
+            Toast.LENGTH_LONG,
+        ).show()
+        if (deviceScanner?.bondTo(device) != true) {
+            Toast.makeText(this, R.string.pair_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun makeDiscoverable() {
         // Discoverability needs BLUETOOTH_ADVERTISE, which is a separate grant from the
         // BLUETOOTH_CONNECT that the controller itself runs on. Ask for it here instead of
@@ -1019,6 +1151,7 @@ class MainActivity : AppCompatActivity(),
             // as its own block than buried in the TV instructions.
             .setMessage(
                 getString(R.string.help_text) + "\n\n" +
+                    getString(R.string.help_firetv) + "\n\n" +
                     getString(R.string.help_windows) + "\n\n" +
                     getString(R.string.help_touch)
             )

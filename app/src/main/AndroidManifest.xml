@@ -11,6 +11,20 @@
     <!-- Android 12+ runtime Bluetooth permissions -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!--
+      Scanning, for "Pair with a TV or PC" — the mode in which the phone finds the host and
+      starts the pairing, instead of waiting to be found. A Fire TV's controller search lists
+      only devices whose Bluetooth Class of Device says "peripheral", and a phone's says
+      "phone", so the phone has to be the one that goes looking.
+
+      neverForLocation is a promise to the system that scan results are never used to work out
+      where the user is, and it is what keeps this off the location permissions. Below Android
+      12 classic discovery needs ACCESS_FINE_LOCATION instead; PocketPad does not ask for that,
+      and offers Android's own Bluetooth settings on those versions — see BluetoothReadiness.
+    -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
 

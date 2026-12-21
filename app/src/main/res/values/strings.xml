@@ -12,6 +12,20 @@
     <string name="settings_title">PocketPad</string>
     <string name="action_connect_paired">Connect to a paired device</string>
     <string name="action_discoverable">Make phone discoverable</string>
+    <!-- Short enough for one line in the settings list, which ellipsizes the rest. -->
+    <string name="action_pair_host">Pair with a TV or PC</string>
+
+    <!-- The scan dialog behind that row. -->
+    <string name="pair_scan_title">Searching…</string>
+    <string name="pair_scan_done">Nearby devices</string>
+    <string name="pair_scan_none">Nothing found</string>
+    <string name="pair_scan_failed">Could not start searching</string>
+    <string name="pair_scan_hint">Put the TV on its “add a device” screen, then pick it below.</string>
+    <string name="pair_already_paired">(paired)</string>
+    <string name="pair_pairing_with">Pairing with %1$s — confirm on the TV if it asks</string>
+    <string name="pair_failed">Pairing failed. Make sure the TV is on its “add a device” screen and try again.</string>
+    <string name="pair_use_system_settings">On this Android version, pair from the system Bluetooth settings, then use “Connect to a paired device”.</string>
+    <string name="bt_scan_needed">PocketPad needs the Nearby devices permission to search for a TV.</string>
     <string name="action_bt_settings">Open Bluetooth settings</string>
     <string name="action_disconnect">Disconnect</string>
     <string name="action_skin">Controller style</string>
@@ -105,8 +119,9 @@
     <string name="status_profile_unavailable">Couldn\'t reach Bluetooth. Turn Bluetooth off and on, then reopen PocketPad.</string>
     <string name="bt_advertise_needed">PocketPad also needs the \"Nearby devices\" permission to make your phone discoverable. Without it the controller still works with devices you already paired, but no new device can find it.</string>
     <string name="help_touch">Touch shooter style:\n\nA phone-style layout for games played on a TV or PC \u2014 a movement stick that appears wherever your left thumb lands, and a camera area covering everything not under a button, so your right thumb can look around by dragging.\n\nThe buttons are named by what they do (FIRE, AIM, JUMP, BUILD) rather than by a pad\u2019s letters, but they send ordinary gamepad buttons. Set the game\u2019s own controller bindings to match: FIRE is the right trigger, AIM the left trigger, JUMP the bottom face button, CROUCH the right face button, USE the left face button, SWAP the top face button, SPRINT the left stick click, BUILD the left shoulder, EDIT the right shoulder, and the four quick slots are the d-pad directions.\n\nTwo honest limits:\n\nDragging to look is NOT the same as it is on a phone. A drag tells a phone game how far to turn; a gamepad stick can only say how fast to keep turning. PocketPad turns how quickly your finger moves into how far the stick is pushed, which plays well but feels softer for small, precise aiming. No Bluetooth gamepad can do better than this.\n\nPocketPad cannot see the game. There is no connection back from the TV or PC, so it has no way to know what you are standing over, what is in each slot, how much ammo is left, or whether you are building. Buttons that appear only when they are useful on a phone are always on screen here, and the slots are numbered rather than showing your actual items.\n\nMove buttons works in this style too, and its layout is saved separately from the other styles.</string>
+    <string name="help_firetv">Fire TV (and Fire Stick):\n\nFire TV will NOT find this phone, and nothing in PocketPad can change that. Its “Add New Game Controller” search lists only devices whose Bluetooth class says “peripheral”; a phone’s says “phone”, so the Fire TV filters it out before it looks at anything else. Android gives no way to change that class. “Other Bluetooth Devices” filters the same way.\n\nSo the phone has to do the finding:\n\n1. On the Fire TV: Settings → Controllers &amp; Bluetooth Devices → Game Controllers → Add New Game Controller. Leave it on “Searching for Controllers…” — it has to stay on that screen.\n2. In PocketPad: Settings → “Pair with a TV or PC”.\n3. Pick your Fire TV from the list (it shows under its own name, e.g. “Living Room TV”). Confirm the code if either screen asks.\n4. PocketPad connects as a controller by itself once pairing finishes.\n\nIf the list stays empty, the Fire TV is not in pairing mode — go back to step 1 and reopen that screen, then search again.\n\nNext time, use “Connect to a paired device”.\n\nOn Android 11 and older, step 2 is not offered: searching would need a location permission that PocketPad does not ask for. Pair from the phone’s own Bluetooth settings instead, then use “Connect to a paired device”.</string>
     <string name="help_windows">PC (Windows 10/11) and tablets:\n\n1. In PocketPad: tap \u201cMake phone discoverable\u201d.\n2. On the PC: Settings \u2192 Bluetooth &amp; devices \u2192 Add device \u2192 Bluetooth, pick your phone, and confirm the code on both screens.\n3. Back in PocketPad: Settings \u2192 \u201cConnect to a paired device\u201d \u2192 pick the PC.\n\nStep 3 is not optional. A PC that pairs with a phone files it away as a phone and never goes looking for a controller on it, so the phone has to open the controller connection itself. If the PC refuses, PocketPad now says so instead of sitting on \u201cconnecting\u201d.</string>
-
+    
     <!-- Settings sheet -->
     <string name="sheet_logo_glyph" translatable="false">P</string>
     <string name="sheet_chevron" translatable="false">\u203A</string>
@@ -119,6 +134,7 @@
     <string name="sheet_group_system">System</string>
     <string name="sheet_sub_connect">Pick a paired TV or PC</string>
     <string name="sheet_sub_discoverable">So a TV or PC can pair with it</string>
+    <string name="sheet_sub_pair_host">Phone finds the TV — needed for Fire TV</string>
     <string name="sheet_tv_menu_keys">TV menu keys</string>
     <!--
       Row label for the keyboard-mode picker. Kept to two short words: the settings list gives
