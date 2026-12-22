@@ -110,6 +110,40 @@ class HidGamepadManager(private val context: Context, private val listener: List
     val isConnected: Boolean get() = connectedDevice != null
     val currentDevice: BluetoothDevice? get() = connectedDevice
 
+    /**
+     * What PocketPad advertises itself as. Set it before [start]; afterwards use [setHostType],
+     * which re-registers so the change actually reaches the air.
+     */
+    var hostType: HostType = HostType.DEFAULT
+        private set
+
+    /**
+     * Change the advertised device type and register again under it.
+     *
+     * The SDP record is handed to the stack once, at registration, so changing the byte alone
+     * would do nothing until the next launch. Re-registering publishes it immediately.
+     *
+     * Any live connection is dropped first: the host it is connected to already recorded what
+     * PocketPad said it was, and leaving a connection open across the change would mean a host
+     * believing one thing while the stack advertises another.
+     */
+    fun setHostType(type: HostType) {
+        if (type == hostType) return
+        hostType = type
+        val proxy = hidDevice ?: return
+        try {
+            connectedDevice?.let { proxy.disconnect(it) }
+            if (registered) {
+                proxy.unregisterApp()
+                registered = false
+            }
+        } catch (_: SecurityException) {
+            return
+        }
+        reRegisterAttempts = 0
+        registerSdpApp(proxy)
+    }
+
     fun start() {
         // A registration can be dropped while the app is still running — the
         // profile is exclusive, so anything else claiming the HID Device role
@@ -415,7 +449,7 @@ class HidGamepadManager(private val context: Context, private val listener: List
             "PocketPad Controller",
             "Wireless Controller",
             "PocketPad",
-            SUBCLASS,
+            hostType.subclass,
             HidConstants.REPORT_DESCRIPTOR
         )
         try {
@@ -560,14 +594,19 @@ class HidGamepadManager(private val context: Context, private val listener: List
 
     private companion object {
         /**
-         * HID device subclass advertised over SDP. Hosts — TVs especially —
-         * filter their "input device" lists by this byte, so it must be one of
-         * the values the Bluetooth HID profile defines. COMBO (keyboard+pointer
-         * capable) is what off-the-shelf controllers and TV remotes report, and
-         * it is what Samsung's Input Device Manager expects to see; a bare
-         * gamepad subclass is skipped by some firmware.
+         * HID device subclass advertised over SDP, when the user has not chosen otherwise.
+         *
+         * Hosts — TVs especially — filter their "input device" lists by this byte, so it must
+         * be one of the values the Bluetooth HID profile defines. COMBO (keyboard+pointer
+         * capable) is what off-the-shelf controllers and TV remotes report, and it is what
+         * Samsung's Input Device Manager expects to see; a bare gamepad subclass is skipped by
+         * some firmware, which is exactly what happened the one time it was tried.
+         *
+         * It is no longer the only possible value — see [HostType], which lets someone whose
+         * Fire TV refuses the combo subclass opt into the gamepad one. This stays the default,
+         * so every host known to work is unaffected.
          */
-        const val SUBCLASS: Byte = BluetoothHidDevice.SUBCLASS1_COMBO
+        val DEFAULT_SUBCLASS: Byte = HostType.DEFAULT.subclass
         const val MAX_REREGISTER_ATTEMPTS = 4
 
         /**

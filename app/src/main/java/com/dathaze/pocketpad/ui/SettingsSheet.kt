@@ -49,6 +49,7 @@ class SettingsSheet(private val activity: Activity) {
         fun controllerStyleLabel(): String
         fun vibrationLabel(): String
         fun keyboardModeLabel(): String
+        fun hostTypeLabel(): String
 
         /** Version string of a waiting update, or null when there is nothing to offer. */
         fun pendingUpdateLabel(): String?
@@ -56,6 +57,7 @@ class SettingsSheet(private val activity: Activity) {
         fun onConnectToPaired()
         fun onMakeDiscoverable()
         fun onPairWithHost()
+        fun onChooseHostType()
         fun onDisconnect()
         fun onChooseStyle()
         fun onMoveButtons()
@@ -208,7 +210,7 @@ class SettingsSheet(private val activity: Activity) {
         list.removeAllViews()
         val groupSizes = ArrayList<Int>(4)
 
-        var connection = 4 // heading + connect + pair + discoverable
+        var connection = 5 // heading + connect + pair + discoverable + host type
         group(list, R.string.sheet_group_connection)
         row(list, R.drawable.ic_pp_connect, Tint.CONNECTION, R.string.action_connect_paired,
             subtitle = R.string.sheet_sub_connect) { host.onConnectToPaired() }
@@ -219,6 +221,9 @@ class SettingsSheet(private val activity: Activity) {
             subtitle = R.string.sheet_sub_pair_host) { host.onPairWithHost() }
         row(list, R.drawable.ic_pp_discoverable, Tint.CONNECTION, R.string.action_discoverable,
             subtitle = R.string.sheet_sub_discoverable) { host.onMakeDiscoverable() }
+        // What PocketPad tells a host it is. Only the subclass byte differs; see HostType.
+        row(list, R.drawable.ic_pp_bluetooth, Tint.CONNECTION, R.string.action_host_type,
+            value = host.hostTypeLabel()) { host.onChooseHostType() }
         // Nothing to disconnect from means nothing to offer. Driven by the live HID link, so
         // the row appears and disappears with the connection rather than with a pairing.
         if (host.connectedDeviceName() != null) {

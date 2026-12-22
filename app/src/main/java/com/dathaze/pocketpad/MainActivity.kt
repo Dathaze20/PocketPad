@@ -40,6 +40,7 @@ import com.dathaze.pocketpad.hid.GamepadState
 import com.dathaze.pocketpad.hid.HidConstants
 import com.dathaze.pocketpad.hid.DeviceScanner
 import com.dathaze.pocketpad.hid.HidGamepadManager
+import com.dathaze.pocketpad.hid.HostType
 import com.dathaze.pocketpad.hid.ScanList
 import com.dathaze.pocketpad.hid.ScannedDevice
 import com.dathaze.pocketpad.hid.KeyboardMode
@@ -103,6 +104,12 @@ class MainActivity : AppCompatActivity(),
      * and Escape in particular is read as "quit" by cloud gaming clients.
      */
     private var keyboardMode = KeyboardMode.OFF
+
+    /**
+     * What PocketPad tells a host it is. Restored before the HID app registers, so the very
+     * first SDP record carries the right byte rather than the default followed by a swap.
+     */
+    private var hostType = HostType.DEFAULT
 
     /**
      * The scan behind "Pair with a TV or PC", alive only while its dialog is.
@@ -387,8 +394,53 @@ class MainActivity : AppCompatActivity(),
     }
 
     private fun startHid() {
+        // Before start(), so the first registration already carries the chosen subclass.
+        hidManager.setHostType(hostType)
         hidManager.start()
         reconnectLastDevice()
+    }
+
+    /**
+     * Choose what PocketPad advertises itself as.
+     *
+     * Only the SDP subclass byte changes; the descriptor, the report IDs and the SDP name are
+     * the same either way, so a host that pairs sees the same controller. The byte is what
+     * some hosts filter their pairing lists on — which is the entire reason this exists.
+     */
+    private fun showHostTypePicker() {
+        val types = HostType.entries
+        val labels = arrayOf(
+            getString(R.string.host_type_tv_pc),
+            getString(R.string.host_type_fire_tv),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_host_type)
+            .setSingleChoiceItems(labels, types.indexOf(hostType)) { dialog, which ->
+                dialog.dismiss()
+                setHostType(types[which])
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun setHostType(type: HostType) {
+        if (type == hostType) return
+        hostType = type
+        getPreferences(MODE_PRIVATE).edit()
+            .putString(HostType.PREF, type.storedValue)
+            .apply()
+        // Re-registers immediately, so the new byte is on the air without a restart.
+        hidManager.setHostType(type)
+        // A host records what a device said it was the first time and does not look again, so
+        // an existing pairing has to be removed on the host before this can take effect.
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_host_type)
+            .setMessage(
+                if (type == HostType.FIRE_TV) R.string.host_type_fire_tv_note
+                else R.string.host_type_tv_pc_note
+            )
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     @SuppressLint("MissingPermission")
@@ -422,6 +474,7 @@ class MainActivity : AppCompatActivity(),
             prefs.getString(KeyboardMode.PREF, null),
             prefs.getBoolean(PREF_TV_NAV, false),
         )
+        hostType = HostType.fromPrefs(prefs.getString(HostType.PREF, null))
     }
 
     /**
@@ -497,6 +550,13 @@ class MainActivity : AppCompatActivity(),
             }
         )
 
+        override fun hostTypeLabel(): String = getString(
+            when (hostType) {
+                HostType.TV_PC -> R.string.sheet_host_tv_pc
+                HostType.FIRE_TV -> R.string.sheet_host_fire_tv
+            }
+        )
+
         override fun keyboardModeLabel(): String = getString(
             when (keyboardMode) {
                 KeyboardMode.OFF -> R.string.sheet_keys_off
@@ -510,6 +570,7 @@ class MainActivity : AppCompatActivity(),
         override fun onConnectToPaired() = showPairedDevicePicker()
         override fun onMakeDiscoverable() = makeDiscoverable()
         override fun onPairWithHost() = showPairWithHost()
+        override fun onChooseHostType() = showHostTypePicker()
         override fun onDisconnect() = hidManager.disconnect()
         override fun onChooseStyle() = showSkinPicker()
         override fun onMoveButtons() = startLayoutEdit()

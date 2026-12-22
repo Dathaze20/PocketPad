@@ -34,23 +34,51 @@ class HidCompatibilityPinTest {
     }
 
     /**
-     * The SDP subclass lives in `HidGamepadManager`, which cannot be loaded in a JVM test
-     * because it touches `android.bluetooth`, so it is read out of the source instead — the
-     * same approach `ControllerStyleMappingTest` takes to `ControllerView`.
+     * The **default** SDP subclass is still COMBO.
      *
      * `SUBCLASS1_COMBO` is not cosmetic: a bare gamepad subclass was what kept the Samsung TV
      * from listing PocketPad at all before v1.5. Hosts filter their "input device" menus on
      * this byte.
+     *
+     * It stopped being the *only* value when [HostType] was added, so that someone whose Fire
+     * TV refuses the combo subclass can opt into the gamepad one. What must not drift is which
+     * of them a user gets without asking: anything but COMBO by default takes the Samsung TV
+     * back out of its own input-device list.
      */
     @Test
-    fun theSdpSubclassIsStillCombo() {
-        val source = readSource("hid/HidGamepadManager.kt")
-        assertTrue(
-            "The SDP subclass is no longer SUBCLASS1_COMBO. A bare gamepad subclass is what " +
-                "hid PocketPad from the Samsung TV's input-device list before v1.5.",
-            Regex("""SUBCLASS\s*:\s*Byte\s*=\s*BluetoothHidDevice\.SUBCLASS1_COMBO""")
-                .containsMatchIn(source)
+    fun theDefaultSdpSubclassIsStillCombo() {
+        // Asserted as the raw byte rather than via BluetoothHidDevice, which cannot be loaded
+        // in a JVM test. 0xC0 is SUBCLASS1_COMBO; the value is fixed by the Bluetooth HID
+        // profile, so pinning the number is as durable as pinning the name.
+        assertEquals(
+            "The default SDP subclass is no longer SUBCLASS1_COMBO (0xC0). A bare gamepad " +
+                "subclass is what hid PocketPad from the Samsung TV's list before v1.5.",
+            0xC0.toByte(),
+            HostType.DEFAULT.subclass,
         )
+        assertEquals(HostType.TV_PC, HostType.DEFAULT)
+    }
+
+    /** The opt-in mode is the gamepad subclass (SUBCLASS2_GAMEPAD, 0x02), and nothing else. */
+    @Test
+    fun theFireTvModeIsTheGamepadSubclass() {
+        assertEquals(0x02.toByte(), HostType.FIRE_TV.subclass)
+    }
+
+    /** Only the subclass differs between modes — the SDP record is otherwise identical. */
+    @Test
+    fun theHostTypeChangesOnlyTheSubclassByte() {
+        val source = readSource("hid/HidGamepadManager.kt")
+        val sdp = source.substringAfter("BluetoothHidDeviceAppSdpSettings(")
+            .substringBefore(")")
+        assertTrue("the SDP name strings must not vary by host type",
+            sdp.contains("\"PocketPad Controller\""))
+        assertTrue(sdp.contains("\"Wireless Controller\""))
+        assertTrue(sdp.contains("\"PocketPad\""))
+        assertTrue("the descriptor must not vary by host type",
+            sdp.contains("HidConstants.REPORT_DESCRIPTOR"))
+        assertTrue("only the subclass comes from the host type",
+            sdp.contains("hostType.subclass"))
     }
 
     /**
