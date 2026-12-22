@@ -94,12 +94,20 @@ class TvKeysUnchangedTest {
         assertEquals(8, HidConstants.KEYBOARD_REPORT_SIZE)
     }
 
+    /**
+     * The subclass a user gets without choosing is still COMBO.
+     *
+     * Changing it forces a re-pair, and it is what broke the Samsung TV last time it was
+     * touched. It moved out of `HidGamepadManager` and into [HostType] when the Device type
+     * setting was added, so the assertion follows it there — what matters is not where the
+     * byte is written but which one arrives by default.
+     */
     @Test
-    fun theSdpSubclassIsUnchanged() {
-        // Changing this is what would force a re-pair — and what broke the Samsung TV last time.
+    fun theDefaultSdpSubclassIsUnchanged() {
+        assertEquals(0xC0.toByte(), HostType.DEFAULT.subclass)
         assertTrue(
-            "the SDP subclass must still be SUBCLASS1_COMBO",
-            manager.contains("BluetoothHidDevice.SUBCLASS1_COMBO"),
+            "the manager must take its subclass from the host type",
+            manager.contains("hostType.subclass"),
         )
     }
 
